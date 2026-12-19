@@ -69,6 +69,7 @@ import type {
   PhotoMonth,
   PhotoRecord,
   Work,
+  WorkStatus,
 } from './types/domain';
 import {ObrasView} from './components/ObrasView';
 import {WorkWorkspace} from './components/WorkWorkspace';
@@ -739,10 +740,11 @@ export default function App() {
     notify(editingWork ? 'Datos de la obra actualizados.' : 'Obra creada correctamente.');
   };
 
-  const handleToggleWorkStatus = async (work: Work) => {
+  const handleChangeWorkStatus = async (work: Work, nextStatus: WorkStatus) => {
+    if (work.status === nextStatus) return;
     const updated: Work = {
       ...work,
-      status: work.status === 'Activa' ? 'Finalizada' : 'Activa',
+      status: nextStatus,
       updatedAt: new Date().toISOString(),
     };
     await saveWork(updated);
@@ -1291,6 +1293,7 @@ export default function App() {
                 setEditingWork(w);
                 setWorkModalOpen(true);
               }}
+              onChangeWorkStatus={handleChangeWorkStatus}
               onOpenEditor={(doc, templates) =>
                 setEditorState({work: selectedWork, doc, templates})
               }
@@ -1319,7 +1322,6 @@ export default function App() {
                 setWorkModalOpen(true);
               }}
               onDeleteWork={(w) => setConfirmDeleteWork(w)}
-              onToggleStatus={handleToggleWorkStatus}
               onOpenWork={(workId) => setSelectedWorkId(workId)}
             />
           ) : route === 'drive' ? (

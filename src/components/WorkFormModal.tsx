@@ -2,6 +2,8 @@ import {useEffect, useState} from 'react';
 import {X} from 'lucide-react';
 import type {CatalogData, Work, WorkStatus} from '../types/domain';
 import {addCalendarDays, formatDateES, generateId, todayISO} from '../utils/format';
+import {WORK_TYPE_OPTIONS, resolveWorkTypeMeta} from '../utils/workMeta';
+import {WorkTypeIcon} from './WorkTypeIcon';
 
 interface WorkFormModalProps {
   open: boolean;
@@ -10,17 +12,6 @@ interface WorkFormModalProps {
   onSave: (work: Work) => Promise<void> | void;
   onClose: () => void;
 }
-
-const WORK_TYPES = [
-  'Red de Agua Potable',
-  'Red Cloacal',
-  'Red Cloacal y Estación de Bombeo',
-  'Planta Potabilizadora',
-  'Planta Depuradora',
-  'Acueducto / Impulsión',
-  'Desagües Pluviales',
-  'Obra Civil Complementaria',
-];
 
 export function WorkFormModal({
   open,
@@ -31,7 +22,7 @@ export function WorkFormModal({
 }: WorkFormModalProps) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [type, setType] = useState(WORK_TYPES[0]);
+  const [type, setType] = useState(WORK_TYPE_OPTIONS[0].label);
   const [previousCode, setPreviousCode] = useState('');
   const [executiveProjectNumber, setExecutiveProjectNumber] = useState('');
   const [expedienteNumber, setExpedienteNumber] = useState('');
@@ -66,7 +57,7 @@ export function WorkFormModal({
     if (initialWork) {
       setName(initialWork.name);
       setCode(initialWork.code);
-      setType(initialWork.type || WORK_TYPES[0]);
+      setType(resolveWorkTypeMeta(initialWork.type).label);
       setPreviousCode(initialWork.previousCode || '');
       setExecutiveProjectNumber(initialWork.executiveProjectNumber || '');
       setExpedienteNumber(initialWork.expedienteNumber || '');
@@ -95,7 +86,7 @@ export function WorkFormModal({
       const today = todayISO();
       setName('');
       setCode('');
-      setType(WORK_TYPES[0]);
+      setType(WORK_TYPE_OPTIONS[0].label);
       setPreviousCode('');
       setExecutiveProjectNumber('');
       setExpedienteNumber('');
@@ -271,19 +262,25 @@ export function WorkFormModal({
 
                 <div className="md:col-span-5">
                   <label className={labelCls}>Tipo de obra</label>
-                  <input
-                    type="text"
-                    list="work-types-list"
-                    value={type}
-                    onChange={(e) => setType(e.target.value)}
-                    className={inputCls}
-                    placeholder="Seleccione o escriba el tipo"
-                  />
-                  <datalist id="work-types-list">
-                    {WORK_TYPES.map((wt) => (
-                      <option key={wt} value={wt} />
-                    ))}
-                  </datalist>
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D8E2E6] bg-[#F8FAFB]">
+                      <WorkTypeIcon
+                        code={resolveWorkTypeMeta(type).code}
+                        className="h-5 w-5 shrink-0"
+                      />
+                    </div>
+                    <select
+                      value={type}
+                      onChange={(e) => setType(e.target.value)}
+                      className={inputCls}
+                    >
+                      {WORK_TYPE_OPTIONS.map((wt) => (
+                        <option key={wt.code} value={wt.label}>
+                          {wt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 <div className="md:col-span-3">
                   <label className={labelCls}>Código anterior</label>
@@ -557,6 +554,7 @@ export function WorkFormModal({
                   >
                     <option value="Activa">Activa</option>
                     <option value="Finalizada">Finalizada</option>
+                    <option value="Cancelada">Cancelada</option>
                   </select>
                 </div>
                 <div className="md:col-span-12">

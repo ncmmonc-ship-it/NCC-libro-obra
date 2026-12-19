@@ -2,7 +2,6 @@ import {useMemo, useState} from 'react';
 import {
   ArrowRight,
   Building2,
-  CheckCircle2,
   LayoutGrid,
   List,
   Pencil,
@@ -11,7 +10,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import type {DocRecord, ViewMode, Work, WorkStatus} from '../types/domain';
-import {formatCurrency, formatDateES} from '../utils/format';
+import {getWorkStatusMeta, resolveWorkTypeMeta} from '../utils/workMeta';
+import {WorkTypeIcon} from './WorkTypeIcon';
 
 interface ObrasViewProps {
   works: Work[];
@@ -19,7 +19,6 @@ interface ObrasViewProps {
   onCreateWork: () => void;
   onEditWork: (work: Work) => void;
   onDeleteWork: (work: Work) => void;
-  onToggleStatus: (work: Work) => void;
   onOpenWork: (workId: string) => void;
 }
 
@@ -29,13 +28,13 @@ export function ObrasView({
   onCreateWork,
   onEditWork,
   onDeleteWork,
-  onToggleStatus,
   onOpenWork,
 }: ObrasViewProps) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'Todas' | WorkStatus>('Todas');
   const [viewMode, setViewMode] = useState<ViewMode>('mosaico');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [failedBgImages, setFailedBgImages] = useState<Record<string, boolean>>({});
 
   const docCountsByWork = useMemo(() => {
     const map = new Map<string, {actas: number; os: number; np: number}>();
@@ -54,10 +53,13 @@ export function ObrasView({
     return works.filter((w) => {
       if (statusFilter !== 'Todas' && w.status !== statusFilter) return false;
       if (!q) return true;
+      const typeMeta = resolveWorkTypeMeta(w.type);
       return (
         w.name.toLowerCase().includes(q) ||
         w.code.toLowerCase().includes(q) ||
         w.type.toLowerCase().includes(q) ||
+        typeMeta.code.toLowerCase().includes(q) ||
+        typeMeta.label.toLowerCase().includes(q) ||
         w.contractor.toLowerCase().includes(q) ||
         w.client.toLowerCase().includes(q) ||
         w.inspector.toLowerCase().includes(q) ||
@@ -68,6 +70,7 @@ export function ObrasView({
 
   const activeCount = works.filter((w) => w.status === 'Activa').length;
   const finishedCount = works.filter((w) => w.status === 'Finalizada').length;
+  const cancelledCount = works.filter((w) => w.status === 'Cancelada').length;
 
   return (
     <div className="space-y-6">
@@ -92,10 +95,10 @@ export function ObrasView({
                 Organiza tus obras y lleva al día sus actas, órdenes y notas desde un solo lugar.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-6 text-white">
+            <div className="flex flex-wrap items-center gap-5 text-white sm:gap-6">
               <div>
                 <div className="font-mono text-2xl font-semibold tabular-nums">{works.length}</div>
-                <div className="text-xs text-[#BAE6FD]">Obras registradas</div>
+                <div className="text-xs text-[#BAE6FD]">Obras</div>
               </div>
               <div className="h-8 w-px bg-white/20" aria-hidden="true" />
               <div>
@@ -106,6 +109,11 @@ export function ObrasView({
               <div>
                 <div className="font-mono text-2xl font-semibold tabular-nums">{finishedCount}</div>
                 <div className="text-xs text-[#BAE6FD]">Finalizadas</div>
+              </div>
+              <div className="h-8 w-px bg-white/20" aria-hidden="true" />
+              <div>
+                <div className="font-mono text-2xl font-semibold tabular-nums">{cancelledCount}</div>
+                <div className="text-xs text-[#BAE6FD]">Canceladas</div>
               </div>
               <div className="h-8 w-px bg-white/20" aria-hidden="true" />
               <div>
@@ -126,17 +134,17 @@ export function ObrasView({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por nombre, código, contratista..."
+              placeholder="Buscar obra por nombre o tipo (AG, CL, OC)..."
               className="w-full rounded-lg border border-[#CBD6DC] bg-[#F8FAFB] py-2 pl-9 pr-3 text-sm text-[#142329] placeholder:text-[#7A8F99] focus:border-[#0EA5E9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0EA5E9]/20"
             />
           </div>
 
           <div
-            className="inline-flex items-center gap-1 rounded-lg bg-[#EFF4F6] p-1"
+            className="inline-flex items-center gap-1 overflow-x-auto rounded-lg bg-[#EFF4F6] p-1"
             role="tablist"
             aria-label="Filtrar obras por estado"
           >
-            {(['Todas', 'Activa', 'Finalizada'] as const).map((st) => (
+            {(['Todas', 'Activa', 'Finalizada', 'Cancelada'] as const).map((st) => (
               <button
                 key={st}
                 type="button"
@@ -225,83 +233,82 @@ export function ObrasView({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {filtered.map((work) => {
             const counts = docCountsByWork.get(work.id) || {actas: 0, os: 0, np: 0};
-            const isActive = work.status === 'Activa';
+            const typeMeta = resolveWorkTypeMeta(work.type);
+            const statusMeta = getWorkStatusMeta(work.status);
+            const bgFailed = Boolean(failedBgImages[typeMeta.bgImage]);
+
             return (
               <article
                 key={work.id}
-                className="flex flex-col justify-between rounded-xl border border-[#D8E2E6] bg-white p-5 transition-shadow hover:shadow-md"
+                className={`group relative flex min-h-[178px] flex-col justify-between overflow-hidden rounded-xl border bg-gradient-to-br ${typeMeta.fallbackGradientClass} ${typeMeta.borderClass} ${typeMeta.hoverBorderClass} p-5 transition-all hover:shadow-md`}
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#526770]">
-                        <span className="font-mono font-medium text-[#145B6E]">{work.code}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{work.type || 'Obra civil'}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className={isActive ? 'font-semibold text-[#0F766E]' : 'font-semibold text-[#526770]'}>
-                          {work.status}
-                        </span>
-                      </div>
-                      <h2 className="mt-1.5 text-lg font-semibold leading-snug text-[#0F3D4C]">
-                        <button
-                          type="button"
-                          onClick={() => onOpenWork(work.id)}
-                          className="text-left transition-colors hover:text-[#145B6E]"
-                        >
-                          {work.name}
-                        </button>
-                      </h2>
-                    </div>
+                {/* Type-specific CAD background graphic */}
+                {!bgFailed && (
+                  <img
+                    src={typeMeta.bgImage}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedBgImages((prev) => ({...prev, [typeMeta.bgImage]: true}))
+                    }
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-85 transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+                )}
+                {/* Soft readability scrim so text always maintains strong contrast */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white via-white/90 via-45% to-white/15"
+                />
+
+                <div className="relative z-10">
+                  {/* Status above work name + Work type with colored icon */}
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                    <span className={`font-semibold ${statusMeta.textColorClass}`}>
+                      {statusMeta.label}
+                    </span>
+                    <span className="text-[#94A3B8]" aria-hidden="true">
+                      ·
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 font-medium ${typeMeta.labelColorClass}`}
+                    >
+                      <WorkTypeIcon code={typeMeta.code} className="h-4 w-4 shrink-0" />
+                      <span>{typeMeta.label}</span>
+                    </span>
                   </div>
 
-                  <dl className="mt-4 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-[#EFF4F6] pt-3.5 text-xs sm:grid-cols-2">
-                    <div>
-                      <dt className="text-[#647982]">Contratista</dt>
-                      <dd className="mt-0.5 font-medium text-[#142329] truncate">{work.contractor || '—'}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[#647982]">Inspector de obras</dt>
-                      <dd className="mt-0.5 font-medium text-[#142329] truncate">{work.inspector || '—'}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[#647982]">Inicio / Terminación</dt>
-                      <dd className="mt-0.5 font-mono text-[#142329] tabular-nums">
-                        {formatDateES(work.startDate)} — {formatDateES(work.endDate)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[#647982]">Monto (IVA incl.)</dt>
-                      <dd className="mt-0.5 font-mono font-medium text-[#142329] tabular-nums">
-                        {formatCurrency(work.contractAmount)}
-                      </dd>
-                    </div>
-                  </dl>
+                  {/* Work name only */}
+                  <h2 className="mt-2.5 max-w-[82%] text-balance text-lg font-bold leading-snug text-[#0F3D4C] sm:text-xl">
+                    <button
+                      type="button"
+                      onClick={() => onOpenWork(work.id)}
+                      className="text-left transition-colors hover:text-[#145B6E]"
+                    >
+                      {work.name}
+                    </button>
+                  </h2>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#EFF4F6] pt-3.5">
-                  <div className="flex items-center gap-2 text-xs text-[#526770] tabular-nums">
+                {/* Counts + Edit / Delete / Open */}
+                <div className="relative z-10 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#0F3D4C]/10 pt-3.5">
+                  <div className="flex items-center gap-2 text-xs font-medium text-[#334E58] tabular-nums">
                     <span>Actas: {counts.actas}</span>
-                    <span aria-hidden="true">·</span>
+                    <span className="text-[#94A3B8]" aria-hidden="true">
+                      ·
+                    </span>
                     <span>Órdenes: {counts.os}</span>
-                    <span aria-hidden="true">·</span>
+                    <span className="text-[#94A3B8]" aria-hidden="true">
+                      ·
+                    </span>
                     <span>Notas: {counts.np}</span>
                   </div>
 
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => onToggleStatus(work)}
-                      className="rounded-lg p-2 text-[#526770] transition-colors hover:bg-[#F4F7F8] hover:text-[#0F3D4C]"
-                      title={isActive ? 'Marcar como finalizada' : 'Reactivar obra'}
-                      aria-label={isActive ? 'Marcar como finalizada' : 'Reactivar obra'}
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => onEditWork(work)}
-                      className="rounded-lg p-2 text-[#526770] transition-colors hover:bg-[#F4F7F8] hover:text-[#0F3D4C]"
+                      className="rounded-lg bg-white/80 p-2 text-[#334E58] backdrop-blur-[1px] transition-colors hover:bg-white hover:text-[#0F3D4C]"
                       title="Editar obra"
                       aria-label="Editar obra"
                     >
@@ -310,7 +317,7 @@ export function ObrasView({
                     <button
                       type="button"
                       onClick={() => onDeleteWork(work)}
-                      className="rounded-lg p-2 text-[#526770] transition-colors hover:bg-red-50 hover:text-red-700"
+                      className="rounded-lg bg-white/80 p-2 text-[#334E58] backdrop-blur-[1px] transition-colors hover:bg-red-50 hover:text-red-700"
                       title="Eliminar obra"
                       aria-label="Eliminar obra"
                     >
@@ -319,9 +326,9 @@ export function ObrasView({
                     <button
                       type="button"
                       onClick={() => onOpenWork(work.id)}
-                      className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#EFF5F7] px-3 py-1.5 text-xs font-semibold text-[#0F3D4C] transition-colors hover:bg-[#0F3D4C] hover:text-white"
+                      className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F3D4C] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#145B6E]"
                     >
-                      <span>Abrir libro</span>
+                      <span>Abrir</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -332,14 +339,14 @@ export function ObrasView({
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[#D8E2E6] bg-white">
-          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[#D8E2E6] bg-[#F8FAFB] text-xs font-semibold text-[#334E58]">
-                <th className="px-4 py-3">Código</th>
-                <th className="px-4 py-3">Obra y contratista</th>
-                <th className="px-4 py-3">Inspector</th>
-                <th className="px-4 py-3">Inicio / Fin</th>
-                <th className="px-4 py-3 text-right">Registros</th>
+                <th className="px-4 py-3">Tipo</th>
+                <th className="px-4 py-3">Obra</th>
+                <th className="px-4 py-3 text-right">Actas</th>
+                <th className="px-4 py-3 text-right">Órdenes</th>
+                <th className="px-4 py-3 text-right">Notas</th>
                 <th className="px-4 py-3">Estado</th>
                 <th className="px-4 py-3 text-right">Acciones</th>
               </tr>
@@ -347,11 +354,19 @@ export function ObrasView({
             <tbody className="divide-y divide-[#EFF4F6]">
               {filtered.map((work) => {
                 const counts = docCountsByWork.get(work.id) || {actas: 0, os: 0, np: 0};
-                const totalDocs = counts.actas + counts.os + counts.np;
+                const typeMeta = resolveWorkTypeMeta(work.type);
+                const statusMeta = getWorkStatusMeta(work.status);
+
                 return (
                   <tr key={work.id} className="transition-colors hover:bg-[#F8FAFB]">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-[#145B6E]">
-                      {work.code}
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${typeMeta.labelColorClass}`}
+                        title={typeMeta.label}
+                      >
+                        <WorkTypeIcon code={typeMeta.code} className="h-4 w-4 shrink-0" />
+                        <span>{typeMeta.code}</span>
+                      </span>
                     </td>
                     <td className="px-4 py-3">
                       <button
@@ -361,44 +376,27 @@ export function ObrasView({
                       >
                         {work.name}
                       </button>
-                      <div className="mt-0.5 text-xs text-[#526770]">
-                        {work.contractor || 'Sin contratista'} · {work.type}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-[#334E58]">
-                      {work.inspector || '—'}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#334E58] tabular-nums">
-                      <div>{formatDateES(work.startDate)}</div>
-                      <div className="text-[#647982]">{formatDateES(work.endDate)}</div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs text-[#334E58] tabular-nums">
-                      {totalDocs}
+                      {counts.actas}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs text-[#334E58] tabular-nums">
+                      {counts.os}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs text-[#334E58] tabular-nums">
+                      {counts.np}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold">
-                      <span
-                        className={
-                          work.status === 'Activa' ? 'text-[#0F766E]' : 'text-[#526770]'
-                        }
-                      >
-                        {work.status}
-                      </span>
+                      <span className={statusMeta.textColorClass}>{statusMeta.label}</span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => onToggleStatus(work)}
-                          className="rounded p-1.5 text-[#526770] hover:bg-[#EFF4F6] hover:text-[#0F3D4C]"
-                          title={work.status === 'Activa' ? 'Finalizar obra' : 'Reactivar obra'}
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => onEditWork(work)}
                           className="rounded p-1.5 text-[#526770] hover:bg-[#EFF4F6] hover:text-[#0F3D4C]"
                           title="Editar"
+                          aria-label="Editar obra"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -407,6 +405,7 @@ export function ObrasView({
                           onClick={() => onDeleteWork(work)}
                           className="rounded p-1.5 text-[#526770] hover:bg-red-50 hover:text-red-700"
                           title="Eliminar"
+                          aria-label="Eliminar obra"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

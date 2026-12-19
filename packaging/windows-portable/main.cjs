@@ -2,7 +2,7 @@ const {app, BrowserWindow, shell} = require('electron');
 
 const APP_URL =
   process.env.LIBRO_OBRA_URL ||
-  'https://ais-pre-ukpfqcpao6gpagt4b4ehyv-162950379372.us-east1.run.app';
+  'https://ncc-libro-obra.vercel.app';
 
 function createWindow() {
   const win = new BrowserWindow({

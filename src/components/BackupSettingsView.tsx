@@ -56,7 +56,7 @@ export function BackupSettingsView({
     if (typeof window !== 'undefined' && !window.location.host.includes('ais-dev-')) {
       return window.location.origin;
     }
-    return 'https://ais-pre-ukpfqcpao6gpagt4b4ehyv-162950379372.us-east1.run.app';
+    return 'https://ncc-libro-obra.vercel.app';
   });
 
   const downloadTextFile = (content: string, filename: string, mime = 'text/plain;charset=utf-8') => {
@@ -72,7 +72,7 @@ export function BackupSettingsView({
   };
 
   const handleDownloadWindowsPortable = () => {
-    const cleanUrl = appUrl.trim() || 'https://ais-pre-ukpfqcpao6gpagt4b4ehyv-162950379372.us-east1.run.app';
+    const cleanUrl = appUrl.trim() || 'https://ncc-libro-obra.vercel.app';
     const batLines = [
       '@echo off',
       `title LIBRO DE OBRA v${APP_VERSION} - Portable`,
@@ -107,7 +107,7 @@ export function BackupSettingsView({
   };
 
   const handleDownloadApkGuide = () => {
-    const cleanUrl = appUrl.trim() || 'https://ais-pre-ukpfqcpao6gpagt4b4ehyv-162950379372.us-east1.run.app';
+    const cleanUrl = appUrl.trim() || 'https://ncc-libro-obra.vercel.app';
     const guide = [
       `GUÍA PARA GENERAR APK (ANDROID) Y EJECUTABLE PORTABLE (.EXE WINDOWS) — v${APP_VERSION}`,
       '============================================================================',

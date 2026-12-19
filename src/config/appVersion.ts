@@ -1,6 +1,6 @@
 import type {User} from 'firebase/auth';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.1';
 export const MASTER_ADMIN_EMAIL = 'nc.mmo.nc@gmail.com';
 
 export function isMasterAdminUser(user: User | null | undefined): boolean {

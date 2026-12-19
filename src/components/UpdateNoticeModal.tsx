@@ -18,7 +18,7 @@ async function forceRefreshAppCache(): Promise<void> {
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.update()));
+      await Promise.all(regs.map((r) => r.unregister()));
     }
     if ('caches' in window) {
       const keys = await caches.keys();
@@ -27,7 +27,13 @@ async function forceRefreshAppCache(): Promise<void> {
   } catch {
     // Proceed with reload even if cache cleanup fails
   }
-  window.location.reload();
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('_upd', String(Date.now()));
+    window.location.replace(url.toString());
+  } catch {
+    window.location.reload();
+  }
 }
 
 export function UpdateNoticeBannerAndModal({

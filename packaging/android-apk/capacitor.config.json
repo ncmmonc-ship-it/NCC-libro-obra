@@ -3,12 +3,12 @@
   "appName": "LIBRO DE OBRA",
   "webDir": "dist",
   "server": {
-    "url": "https://ais-pre-ukpfqcpao6gpagt4b4ehyv-162950379372.us-east1.run.app",
+    "url": "https://ncc-libro-obra.vercel.app",
     "cleartext": false
   },
   "android": {
     "allowMixedContent": false,
     "backgroundColor": "#0F3D4C",
-    "appendUserAgent": "LibroDeObraAPK/1.2.0"
+    "appendUserAgent": "LibroDeObraAPK/1.2.1"
   }
 }

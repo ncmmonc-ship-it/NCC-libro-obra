@@ -1,4 +1,5 @@
-export type WorkStatus = 'Activa' | 'Finalizada';
+export type WorkStatus = 'Activa' | 'Finalizada' | 'Cancelada';
+export type WorkTypeCode = 'AG' | 'CL' | 'AG-CL' | 'OC';
 
 export type DocType = 'ACTA' | 'ORDEN_SERVICIO' | 'NOTA_PEDIDO';
 

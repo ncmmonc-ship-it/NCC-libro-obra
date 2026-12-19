@@ -1,6 +1,6 @@
 {
   "name": "libro-de-obra-portable",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "LIBRO DE OBRA — Aplicación de escritorio portable para Windows",
   "main": "main.cjs",
   "scripts": {
