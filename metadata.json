@@ -1,0 +1,6 @@
+{
+  "name": "LIBRO DE OBRA",
+  "description": "Sistema integral de gestión de libros de obra, actas, órdenes de servicio y notas de pedido para obras civiles e infraestructura sanitaria.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

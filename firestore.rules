@@ -1,0 +1,214 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isMasterAdmin() {
+      return isVerified() && request.auth.token.email == 'nc.mmo.nc@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSemver(val) {
+      return val is string && val.size() >= 5 && val.size() <= 32 && val.matches('^[0-9]+\\.[0-9]+\\.[0-9]+$');
+    }
+
+    function isValidOptionalHttpsUrl(val) {
+      return val is string && val.size() <= 500 && (val == '' || val.matches('^https://[^\\s]+$'));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidReleaseConfig(data) {
+      return data.keys().hasAll([
+          'latestVersion',
+          'minSupportedVersion',
+          'forceUpdate',
+          'releaseNotes',
+          'apkUrl',
+          'windowsPortableUrl',
+          'announcement',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'latestVersion',
+          'minSupportedVersion',
+          'forceUpdate',
+          'releaseNotes',
+          'apkUrl',
+          'windowsPortableUrl',
+          'announcement',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        isValidSemver(data.latestVersion) &&
+        isValidSemver(data.minSupportedVersion) &&
+        data.forceUpdate is bool &&
+        data.releaseNotes is string && data.releaseNotes.size() <= 1000 &&
+        isValidOptionalHttpsUrl(data.apkUrl) &&
+        isValidOptionalHttpsUrl(data.windowsPortableUrl) &&
+        data.announcement is string && data.announcement.size() <= 500 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserDevice(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'appVersion',
+          'deviceLabel',
+          'accessStatus',
+          'createdAt',
+          'lastSeenAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'appVersion',
+          'deviceLabel',
+          'accessStatus',
+          'createdAt',
+          'lastSeenAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        isValidSemver(data.appVersion) &&
+        data.deviceLabel is string && data.deviceLabel.size() <= 80 &&
+        data.accessStatus in ['active', 'blocked'] &&
+        data.createdAt is timestamp &&
+        data.lastSeenAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email == 'nc.mmo.nc@gmail.com' &&
+        data.role == 'master_admin' &&
+        data.createdAt is timestamp;
+    }
+
+    // Central release & remote update configuration (singleton doc: release)
+    match /appConfig/{configId} {
+      allow get: if isVerified() && isValidId(configId) && configId == 'release';
+      allow list: if false;
+
+      allow create: if isMasterAdmin() &&
+        isValidId(configId) &&
+        configId == 'release' &&
+        isValidReleaseConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isMasterAdmin() &&
+        isValidId(configId) &&
+        configId == 'release' &&
+        isValidReleaseConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'latestVersion',
+          'minSupportedVersion',
+          'forceUpdate',
+          'releaseNotes',
+          'apkUrl',
+          'windowsPortableUrl',
+          'announcement',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Per-user device version & access status (PII strictly restricted to owner and master admin)
+    match /userDevices/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isMasterAdmin());
+      allow list: if isMasterAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserDevice(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().accessStatus == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().lastSeenAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserDevice(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().lastSeenAt == request.time && (
+          // Action 1: Owner updates their own device metadata / version heartbeat
+          (
+            isOwner(userId) &&
+            incoming().email == request.auth.token.email &&
+            incoming().accessStatus == existing().accessStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'appVersion',
+              'deviceLabel',
+              'lastSeenAt'
+            ])
+          ) ||
+          // Action 2: Master Admin updates access status (active / blocked)
+          (
+            isMasterAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'accessStatus',
+              'lastSeenAt'
+            ])
+          )
+        );
+
+      allow delete: if isMasterAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // Master administrator record (bootstrapped strictly to verified nc.mmo.nc@gmail.com)
+    match /admins/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isMasterAdmin());
+      allow list: if false;
+
+      allow create: if isMasterAdmin() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}

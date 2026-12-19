@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "ReleaseConfig": {
+      "title": "ReleaseConfig",
+      "description": "Configuración central de versión, avisos y enlaces de descarga administrada por la cuenta maestra.",
+      "type": "object",
+      "properties": {
+        "latestVersion": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "Última versión publicada de la aplicación (semver)."
+        },
+        "minSupportedVersion": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "Versión mínima admitida antes de exigir actualización."
+        },
+        "forceUpdate": {
+          "type": "boolean",
+          "description": "Si está activo y el cliente tiene una versión menor a la mínima, exige actualizar."
+        },
+        "releaseNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Novedades y cambios de la versión publicada."
+        },
+        "apkUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "URL HTTPS opcional para descargar el paquete APK actualizado."
+        },
+        "windowsPortableUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "URL HTTPS opcional para descargar el ejecutable portable de Windows."
+        },
+        "announcement": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Aviso opcional visible para todos los usuarios."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del administrador que publicó la actualización."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha y hora del servidor de la última actualización."
+        }
+      },
+      "required": [
+        "latestVersion",
+        "minSupportedVersion",
+        "forceUpdate",
+        "releaseNotes",
+        "apkUrl",
+        "windowsPortableUrl",
+        "announcement",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "UserDevice": {
+      "title": "UserDevice",
+      "description": "Registro mínimo de cuenta y versión instalada en cada equipo vinculado (sin datos de obras).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del usuario autenticado."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Correo electrónico verificado de la cuenta Google."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nombre visible del usuario."
+        },
+        "appVersion": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "Versión actual ejecutándose en el dispositivo."
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Tipo de dispositivo (PC Windows, Android, etc.)."
+        },
+        "accessStatus": {
+          "type": "string",
+          "enum": ["active", "blocked"],
+          "description": "Estado de acceso controlado únicamente por la cuenta maestra."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor de primer registro."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última conexión registrada por el servidor."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "appVersion",
+        "deviceLabel",
+        "accessStatus",
+        "createdAt",
+        "lastSeenAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Registro de la cuenta maestra administradora.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["master_admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/appConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/ReleaseConfig"
+      },
+      "description": "Documento único 'release' con la configuración global de versiones y actualizaciones."
+    },
+    "/userDevices/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserDevice"
+      },
+      "description": "Metadatos de acceso y versión de cada usuario autenticado (PII aislada al dueño y cuenta maestra)."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Registro verificable de la cuenta maestra administradora."
+    }
+  }
+}
